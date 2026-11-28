@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glowing Lotus — Mama Eky</title>
+  <style>
+    :root {
+      --bg-top: #040711;
+      --bg-mid: #081224;
+      --bg-bot: #03060e;
+      --text-main: #fff8fc;
+      --text-gold: #ffe59e;
+      --text-pink: #ffb3d9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+      color: var(--text-main);
+      font-family: "Georgia", "Times New Roman", serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+    }
+
+    canvas#pond {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 24px 20px clamp(42px, 8vh, 76px);
+      text-align: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .name {
+      font-size: clamp(24px, 4.2vw, 40px);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--text-main);
+      text-shadow: 0 0 22px rgba(255, 179, 217, 0.55), 0 0 40px rgba(255, 229, 158, 0.25);
+      margin-bottom: 10px;
+      opacity: 0;
+      transform: translateY(12px);
+      animation: riseIn 1.3s ease forwards 0.3s;
+    }
+
+    .caption {
+      max-width: 540px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(14px, 2vw, 18px);
+      font-weight: 400;
+      line-height: 1.55;
+      letter-spacing: 0.03em;
+      color: var(--text-pink);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 18px rgba(255, 140, 198, 0.35);
+      opacity: 0;
+      transform: translateY(12px);
+      animation: riseIn 1.3s ease forwards 0.65s;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: rgba(210, 222, 245, 0.45);
+      pointer-events: none;
+      z-index: 2;
+      white-space: nowrap;
+    }
+
+    @keyframes riseIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="pond"></canvas>
+
+  <div class="overlay">
+    <div class="name">Mama Eky</div>
+    <div class="caption">makasih udah jadi temen gue yg paling josjis</div>
+  </div>
+  <div class="hint">klik atau sentuh air untuk riak gelombang &amp; kelopak cahaya</div>
+
+  <script>
+    const canvas = document.getElementById("pond");
+    const ctx = canvas.getContext("2d");
+
+    let w = 0;
+    let h = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const stars = [];
+    const fireflies = [];
+    const ripples = [];
+    const floatingPetals = [];
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initEnvironment();
+    }
+
+    function initEnvironment() {
+      stars.length = 0;
+      for (let i = 0; i < 65; i++) {
+        stars.push({
+          x: Math.random() * w,
+          y: Math.random() * (h * 0.48),
+          r: 0.6 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      fireflies.length = 0;
+      for (let i = 0; i < 28; i++) {
+        fireflies.push({
+          x: Math.random() * w,
+          y: h * 0.18 + Math.random() * (h * 0.62),
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: -0.15 - Math.random() * 0.25,
+          size: 1.4 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2,
+          warm: Math.random() > 0.35
+        });
+      }
+    }
+
+    function addRipple(x, y, maxRadius = 190, alpha = 0.55) {
+      ripples.push({
+        x,
+        y,
+        r: 6,
+        maxR: maxRadius,
+        speed: 1.45,
+        alpha
+      });
+    }
+
+    function spawnFloatingPetals(x, y) {
+      for (let i = 0; i < 7; i++) {
+        const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+        const speed = 0.6 + Math.random() * 1.4;
+        floatingPetals.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.8,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.05,
+          size: 5 + Math.random() * 5,
+          life: 1
+        });
+      }
+    }
+
+    // Menggambar satu kelopak teratai dengan gradasi halus & kilau tepi
+    function drawLotusPetal(len, wid, innerColor, midColor, tipColor, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const grad = ctx.createLinearGradient(0, 0, 0, -len);
+      grad.addColorStop(0, innerColor);
+      grad.addColorStop(0.55, midColor);
+      grad.addColorStop(1, tipColor);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-wid, -len * 0.28, -wid * 0.85, -len * 0.78, 0, -len);
+      ctx.bezierCurveTo(wid * 0.85, -len * 0.78, wid, -len * 0.28, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Garis tepi bercahaya lembut
+      ctx.strokeStyle = "rgba(255, 240, 248, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Tulang tengah kelopak halus
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -len * 0.08);
+      ctx.lineTo(0, -len * 0.88);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Menggambar bunga teratai utuh + daun teratai + pantulan cahaya di air
+    function drawLotusFlower(cx, cy, scale, t) {
+      const floatY = Math.sin(t * 1.5) * 3.5;
+      const sway = Math.sin(t * 1.1) * 0.03;
+      const pulse = 0.92 + Math.sin(t * 2.2) * 0.08;
+
+      const ly = cy + floatY;
+
+      // 1. Pantulan cahaya lembut di permukaan air bawah bunga
+      ctx.save();
+      const waterReflect = ctx.createRadialGradient(cx, cy + 28 * scale, 6, cx, cy + 28 * scale, 165 * scale);
+      waterReflect.addColorStop(0, "rgba(255, 155, 205, 0.24)");
+      waterReflect.addColorStop(0.5, "rgba(120, 195, 255, 0.1)");
+      waterReflect.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = waterReflect;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 28 * scale, 165 * scale, 48 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 2. Daun teratai (lily pad) di permukaan air
+      ctx.save();
+      ctx.translate(cx, ly + 12 * scale);
+      ctx.scale(1, 0.34);
+
+      const padGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 132 * scale);
+      padGrad.addColorStop(0, "#123b32");
+      padGrad.addColorStop(0.75, "#1d5c4b");
+      padGrad.addColorStop(1, "#3ba382");
+
+      ctx.fillStyle = padGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 130 * scale, 0.22, Math.PI * 2 - 0.16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(130, 240, 200, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Aura cahaya hangat di sekitar kelopak bunga
+      ctx.save();
+      const aura = ctx.createRadialGradient(cx, ly - 24 * scale, 8, cx, ly - 24 * scale, 145 * scale * pulse);
+      aura.addColorStop(0, "rgba(255, 232, 165, 0.42)");
+      aura.addColorStop(0.45, "rgba(255, 138, 196, 0.22)");
+      aura.addColorStop(1, "rgba(255, 138, 196, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, ly - 24 * scale, 145 * scale * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Lapisan kelopak teratai (luar -> tengah -> dalam)
+      ctx.save();
+      ctx.translate(cx, ly + 4 * scale);
+      ctx.rotate(sway);
+
+      // Lapisan luar (melebar ke samping)
+      const outerAngles = [-1.18, -0.78, -0.38, 0.38, 0.78, 1.18];
+      outerAngles.forEach((ang, idx) => {
+        ctx.save();
+        ctx.rotate(ang + Math.sin(t * 1.4 + idx) * 0.015);
+        drawLotusPetal(
+          104 * scale,
+          26 * scale,
+          "#9c2c68",
+          "#eb6ca9",
+          "#ffd6eb",
+          0.95
+        );
+        ctx.restore();
+      });
+
+      // Lapisan tengah (lebih tegak)
+      const midAngles = [-0.62, -0.28, 0, 0.28, 0.62];
+      midAngles.forEach((ang, idx) => {
+        ctx.save();
+        ctx.rotate(ang + Math.cos(t * 1.5 + idx) * 0.012);
+        drawLotusPetal(
+          94 * scale,
+          24 * scale,
+          "#c94486",
+          "#ff94c8",
+          "#fff2f9",
+          0.98
+        );
+        ctx.restore();
+      });
+
+      // Lapisan dalam (kuncup bercahaya emas-putih di tengah)
+      const innerAngles = [-0.24, 0, 0.24];
+      innerAngles.forEach((ang) => {
+        ctx.save();
+        ctx.rotate(ang);
+        drawLotusPetal(
+          76 * scale,
+          19 * scale,
+          "#ffbe55",
+          "#ffe69e",
+          "#ffffff",
+          0.96
+        );
+        ctx.restore();
+      });
+
+      // Inti cahaya emas di tengah bunga
+      const core = ctx.createRadialGradient(0, -34 * scale, 2, 0, -34 * scale, 28 * scale);
+      core.addColorStop(0, "rgba(255, 250, 210, 0.95)");
+      core.addColorStop(0.6, "rgba(255, 200, 90, 0.45)");
+      core.addColorStop(1, "rgba(255, 200, 90, 0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(0, -34 * scale, 28 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    let lastAutoRipple = 0;
+
+    function render(now) {
+      const t = now * 0.001;
+
+      // Latar langit & air malam
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, "#040711");
+      bgGrad.addColorStop(0.5, "#081326");
+      bgGrad.addColorStop(1, "#03060f");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Garis horizon air halus
+      const horizonY = h * 0.49;
+      const horizonGlow = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 34);
+      horizonGlow.addColorStop(0, "rgba(120, 175, 255, 0)");
+      horizonGlow.addColorStop(0.5, "rgba(120, 175, 255, 0.08)");
+      horizonGlow.addColorStop(1, "rgba(120, 175, 255, 0)");
+      ctx.fillStyle = horizonGlow;
+      ctx.fillRect(0, horizonY - 24, w, 58);
+
+      // Bintang berkelip lembut di bagian atas
+      for (const s of stars) {
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + s.phase));
+        ctx.fillStyle = `rgba(235, 244, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const lotusX = w * 0.5;
+      const lotusY = h * 0.54;
+      const lotusScale = Math.max(0.75, Math.min(1.35, Math.min(w, h) / 620));
+
+      // Riak air otomatis dari bawah teratai
+      if (now - lastAutoRipple > 2400) {
+        addRipple(lotusX, lotusY + 14 * lotusScale, 210 * lotusScale, 0.36);
+        lastAutoRipple = now;
+      }
+
+      // Gambar semua riak gelombang air (elips perspektif permukaan air)
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += rp.speed;
+        const progress = rp.r / rp.maxR;
+        const curAlpha = rp.alpha * (1 - progress);
+
+        if (progress >= 1) {
+          ripples.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(185, 225, 255, ${curAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.32, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Gambar bunga teratai bercahaya
+      drawLotusFlower(lotusX, lotusY, lotusScale, t);
+
+      // Kelopak cahaya kecil yang melayang saat layar diklik
+      for (let i = floatingPetals.length - 1; i >= 0; i--) {
+        const p = floatingPetals[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.012;
+        p.rot += p.vRot;
+        p.life -= 0.014;
+
+        if (p.life <= 0) {
+          floatingPetals.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        drawLotusPetal(p.size * 2.1, p.size * 0.75, "#ff7eb9", "#ffd1e8", "#ffffff", p.life * 0.85);
+        ctx.restore();
+      }
+
+      // Kunang-kunang cahaya melayang di sekeliling
+      for (const f of fireflies) {
+        f.x += f.vx + Math.sin(t + f.phase) * 0.18;
+        f.y += f.vy;
+        if (f.y < h * 0.1) {
+          f.y = h * 0.78;
+          f.x = Math.random() * w;
+        }
+        if (f.x < -10) f.x = w + 10;
+        if (f.x > w + 10) f.x = -10;
+
+        const glowAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.8 + f.phase));
+        const color = f.warm ? `rgba(255, 232, 150, ${glowAlpha})` : `rgba(255, 175, 220, ${glowAlpha})`;
+
+        ctx.save();
+        const g = ctx.createRadialGradient(f.x, f.y, 0.2, f.x, f.y, f.size * 4.5);
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(255, 232, 150, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.size * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      const clickY = Math.max(h * 0.45, e.clientY);
+      addRipple(e.clientX, clickY, 220, 0.65);
+      spawnFloatingPetals(e.clientX, e.clientY);
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
